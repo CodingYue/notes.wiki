@@ -1,5 +1,3 @@
-# Distributed System Overview
-
 [Link](#http://book.mixu.net/distsys/index.html)
 
 * [Basics : Distributed systems at a high level](#1)
