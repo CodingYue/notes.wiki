@@ -1,6 +1,6 @@
-[Article Link](#book.mixu.net/distsys/index.html)
+[Article Link](http://book.mixu.net/distsys/index.htmlevel)
 
-* [Basics : Distributed systems at a high level](#Basics-:-Distributed-systems-at-a-high-level)
+* [Basics : Distributed systems at a high level](#basics--distributed-systems-at-a-high-level)
     * [What we want to achieve: Scalability and other good things.](#1.1)
     * [What prevents us from achieving good things?](#1.2)
     * [Abstractions and models](#1.3)
