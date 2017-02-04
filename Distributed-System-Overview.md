@@ -19,6 +19,14 @@
     * [Strong consistency vs. other consistency models](#2.7)
     * [Client-centric consistency models](#2.8)
 * [Time and order](#3)
+    * [Total and partial order](#3.1)
+    * [What is time?](#3.2)
+    * [Time with a "global-clock" assumption](#3.3)
+    * [Time with a "Local-clock" assumption](#3.4)
+    * [Time with a "No-clock" assumption](#3.5)
+    * [How is time used in a distributed system?](#3.6)
+    * [Failure detectors (time for cutoff)](#3.7)
+    * [Time, order and performance](#3.8)
 
 <a id=1></a>
 
@@ -260,6 +268,8 @@ They characterize failure detectors using two properties, completeness and accur
 * Weak completeness. - Every crashed process is eventually suspected by some correct process.
 * Strong accuracy. - No correct process is suspected ever.
 * Weak accuracy. - Some correct process is never suspected.
+
+<a id=3.8></a>
 
 ### Time, order and performance
 
