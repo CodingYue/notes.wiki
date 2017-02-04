@@ -1,4 +1,4 @@
-[Link](#http://book.mixu.net/distsys/index.html)
+[Article Link](#http://book.mixu.net/distsys/index.html)
 
 * [Basics : Distributed systems at a high level](#1)
     * [What we want to achieve: Scalability and other good things.](#1.1)
@@ -25,6 +25,14 @@
     * [How is time used in a distributed system?](#3.6)
     * [Failure detectors (time for cutoff)](#3.7)
     * [Time, order and performance](#3.8)
+* [Replication](#4)
+    * [Synchronous replication](#4.1)
+    * [Asynchronous replication](#4.2)
+    * [Primary/backup replication](#4.3)
+    * [Two phase commit (2PC)](#4.4)
+    * [Paxos algorithm](#4.5)
+    * [Partition-tolerant consensus algorithms: Paxos, Raft, ZAB](#4.6)
+    * [Replication methods with strong consistency](#4.7)
 
 <a id=1></a>
 
@@ -277,5 +285,237 @@ Algorithms don't really care about time as much as they care about more abstract
 * failure detection (e.g. approximations of upper bounds on message delivery)
 * consistent snapshots (e.g. the ability to examine the state of a system at some point in time; not discussed here)
 
+<a id=4></a>
+## Replication
 
- 
+[Replication](https://en.wikipedia.org/wiki/Replication_(computing)) in computing involves sharing information so as to ensure 
+consistency between redundant resources, such as software or hardware components, to improve reliability, fault-tolerance, or accessibility.
+
+<a id=4.1></a>
+
+### Synchronous replication
+
+![replication-sync](http://book.mixu.net/distsys/images/replication-sync.png)
+
+First, client sends the request. Client is blocked - waiting for reply from the
+system.
+
+During the synchronized phase, the first server contacts two other servers and
+waits until it has recieved the reply from all the other servers. Finally, it sends 
+response to client informing it of the result (eg. success or failure).
+
+The system will also be very sensitive to changes in the network latency, since it requires 
+every server to reply before proceeding.
+
+In this case, the system cannot tolerate the loss of any servers. 
+When a server is lost, the system can no longer write to all the nodes, 
+and so it cannot proceed. It might be able to provide read-only access to the data,
+but modifications are not allowed after a node has failed in this design.
+
+Strong durability guarantees (Data lost only if N copies lost.)
+
+<a id=4.2></a>
+
+### Asynchronous replication
+
+First, client sneds the request, and recieved reply from the first server.
+First server sends the data to all replicas.
+
+From a performance perspective, this means that the system is fast, and is also more
+tolerant of network latency.<br>
+The system can remain available as long as at least one node is up.<br>
+But provide weak durability guarantees: if the first server fails before it sends the
+data to any other servers.<br>
+Finally, cannot ensure the all nodes in the system always contain the same state.
+(Some of them recieved the data, others didn't)
+
+<a id=4.3></a>
+
+### Primary/backup replication
+
+Primary/backup replication (also known as primary copy replication master-slave replication or log shipping) is perhaps the most commonly used replication method, and the most basic algorithm.
+
+Consider the following simple failure scenario (inconsistency) :
+
+* the primary receives a write and sends it to the backup
+* the backup persists and ACKs the write
+* and then primary fails before sending ACK to the client
+
+The client now assumes that the commit failed, but the backup committed it; if the backup is promoted to primary, it will be incorrect.
+
+<a id=4.4></a>
+
+### Two phase commit (2PC)
+
+To prevent inopportune failures from causing consistency guarantees to be violated; we need to add another round of messaging, which gets us the two phase commit protocol (2PC).
+```
+[ Coordinator ] -> OK to commit?     [ Peers ]
+                <- Yes / No
+
+[ Coordinator ] -> Commit / Rollback [ Peers ]
+                <- ACK
+```
+
+First phase, Coordinator send the update to all the peers. Each peer process the update
+and votes whether commit or abort. When voting to commit, the peers stores the update 
+onto a temporary area.<br>
+Second phase, the Coordinator decides the outcome and informs every peer about it.
+If all peers voted to commit, then the update is taken from the temporary area and made permanent.
+
+2PC is prone to blocking, since a single node failure (participant or coordinator) blocks progress until the node has recovered.
+As we learned in the chapter regarding CAP, 2PC is a CA - it is not partition tolerant. <br>
+
+<a id=4.5></a>
+
+### Paxos Algorithm
+
+#### What is network partition.
+
+**network partition**
+
+![image](http://book.mixu.net/distsys/images/system-of-2.png)
+
+#### Majority decisions
+
+Requiring a majority of nodes - rather than all of the nodes - to agree on updates allows a minority of the nodes to be down, or slow, or unreachable due to a network partition.<br>
+`(N/2+1)-of-N` nodes are up and accessible, the system can continue to operate.
+
+#### Roles
+
+Consensus algorithms for replication generally opt for having distinct roles for each node.
+
+Having distinct roles doesn't prevent the system from recovering from the failure of leader(or any other role).
+Just because the system can reassign the roles after a failure.
+
+Both Paxos and Raft make use of distinct node roles.
+
+
+#### Epochs
+
+Each period of normal operation in both Paxos and Raft is called an epoch ("term" in Raft).
+During each epoch only one node is the designated leader
+
+![epoch](http://book.mixu.net/distsys/images/epoch.png)
+
+After a successful election, the same leader coordinates until the end of the epoch. As shown in the diagram above (from the Raft paper), some elections may fail, causing the epoch to end immediately.
+
+#### Leader changes via duels
+
+All nodes start as followers; one node is elected to be a leader at the start. During normal operation, the leader maintains a heartbeat which allows the followers to detect if the leader fails or becomes partitioned.
+
+When a node detects that a leader has become non-responsive (or, in the initial case, that no leader exists), it switches to an intermediate state (called "candidate" in Raft) where it increments the term/epoch value by one, initiates a leader election and competes to become the new leader.
+
+In order to be elected a leader, a node must receive a majority of the votes. One way to assign votes is to simply assign them on a first-come-first-served basis; this way, a leader will eventually be elected. Adding a random amount of waiting time between attempts at getting elected will reduce the number of nodes that are simultaneously attempting to get elected.
+
+#### Numbered proposals within an epoch
+
+During each epoch, the leader proposes one value at a time to be voted upon. Within each epoch, each proposal is numbered with a unique strictly increasing number. The followers (voters / acceptors) accept the first proposal they receive for a particular proposal number.
+
+#### Normal operation
+
+During normal operation, all proposals go through the leader node. When a client submits a proposal (e.g. an update operation), the leader contacts all nodes in the quorum. If no competing proposals exist (based on the responses from the followers), the leader proposes the value. If a majority of the followers accept the value, then the value is considered to be accepted.
+
+Since it is possible that another node is also attempting to act as a leader, we need to ensure that once a single proposal has been accepted, its value can never change. Otherwise a proposal that has already been accepted might for example be reverted by a competing leader. Lamport states this as:
+```
+P2: If a proposal with value v is chosen, 
+then every higher-numbered proposal that is chosen has value v.
+```
+
+This property is the same as 
+
+```
+All proposals decide the same final value v
+```
+
+Ensuring that this property holds requires that both followers and proposers are constrained by the algorithm from ever changing a value that has been accepted by a majority.
+
+In order to enforce this property, the proposers must first ask the followers for their (highest numbered) accepted proposal and value. If the proposer finds out that a proposal already exists, then it must simply complete this execution of the protocol, rather than making its own proposal. Lamport states this as:
+
+```
+P2b. If a proposal with value v is chosen, 
+then every higher-numbered proposal issued by any proposer has value v.
+```
+
+More specifically:
+
+```
+P2c. For any v and n, if a proposal with value v and number n is issued [by a leader], 
+then there is a set S consisting of a majority of acceptors [followers] such that either 
+(a) no acceptor in S has accepted any proposal numbered less than n, 
+or (b) v is the value of the highest-numbered proposal among all proposals 
+numbered less than n accepted by the followers in S.
+```
+
+This is the core of the Paxos algorithm, as well as algorithms derived from it. The value to be proposed is not chosen until the second phase of the protocol. Proposers must sometimes simply retransmit a previously made decision to ensure safety (e.g. clause b in P2c) until they reach a point where they know that they are free to impose their own proposal value (e.g. clause a).
+
+If multiple previous proposals exist, then the highest-numbered proposal value is proposed. Proposers may only attempt to impose their own value if there are no competing proposals at all.
+
+To ensure that no competing proposals emerge between the time the proposer asks each acceptor about its most recent value, the proposer asks the followers not to accept proposals with lower proposal numbers than the current one.
+
+```
+[ Proposer ] -> Prepare(n)                                [ Followers ]
+             <- Promise(n; previous proposal number
+                and previous value if accepted a
+                proposal in the past)
+
+[ Proposer ] -> AcceptRequest(n, own value or the value   [ Followers ]
+                associated with the highest proposal number
+                reported by the followers)
+                <- Accepted(n, value)
+```
+
+The prepare stage allows the proposer to learn of any competing or previous proposals. The second phase is where either a new value or a previously accepted value is proposed. In some cases - such as if two proposers are active at the same time (dueling); if messages are lost; or if a majority of the nodes have failed - then no proposal is accepted by a majority. But this is acceptable, since the decision rule for what value to propose converges towards a single value (the one with the highest proposal number in the previous attempt).
+
+Indeed, according to the FLP impossibility result, this is the best we can do: algorithms that solve the consensus problem must either give up safety or liveness when the guarantees regarding bounds on message delivery do not hold. Paxos gives up liveness: it may have to delay decisions indefinitely until a point in time where there are no competing leaders, and a majority of nodes accept a proposal. This is preferable to violating the safety guarantees.
+
+Of course, implementing this algorithm is much harder than it sounds. There are many small concerns which add up to a fairly significant amount of code even in the hands of experts. These are issues such as:
+
+* practical optimizations:
+    * practical optimizations:
+    * avoiding repeated propose messages when in a stable state where the leader identity does not change
+* ensuring that followers and proposers do not lose items in stable storage and that results stored in stable storage are not subtly corrupted (e.g. disk corruption)
+* enabling cluster membership to change in a safe manner (e.g. base Paxos depends on the fact that majorities always intersect in one node, which does not hold if the membership can change arbitrarily)
+* procedures for bringing a new replica up to date in a safe and efficient manner after a crash, disk loss or when a new node is provisioned
+* procedures for snapshotting and garbage collecting the data required to guarantee safety after some reasonable period (e.g. balancing storage requirements and fault tolerance requirements)
+
+<a id=4.6></a>
+
+### Partition-tolerant consensus algorithms: Paxos, Raft, ZAB
+#### Paxos
+Paxos is one of the most important algorithms when writing strongly consistent partition tolerant replicated systems. It is used in many of Google's systems, including the Chubby lock manager used by BigTable/Megastore, the Google File System as well as Spanner.
+
+The issues mostly relate to the fact that Paxos is described in terms of a single round of consensus decision making, but an actual working implementation usually wants to run multiple rounds of consensus efficiently.
+
+#### ZAB - the Zookeeper Atomic Broadcast protocol
+
+Zookeeper is a system which provides coordination primitives for distributed systems, and is used by many Hadoop-centric distributed systems for coordination (e.g. HBase, Storm, Kafka). Zookeeper is basically the open source community's version of Chubby. Technically speaking atomic broadcast is a problem different from pure consensus, but it still falls under the category of partition tolerant algorithms that ensure strong consistency.
+
+#### Raft
+Raft is a recent (2013) addition to this family of algorithms. It is designed to be easier to teach than Paxos, while providing the same guarantees. In particular, the different parts of the algorithm are more clearly separated and the paper also describes a mechanism for cluster membership change. It has recently seen adoption in etcd inspired by ZooKeeper.
+
+<a id=4.7></a>
+
+### Replication methods with strong consistency
+
+####Primary/Backup
+
+* Single, static master
+* Replicated log, slaves are not involved in executing operations
+* No bounds on replication delay
+* Not partition tolerant
+* Manual/ad-hoc failover, not fault tolerant, "hot backup"
+
+#### 2PC
+* Unanimous vote: commit or abort
+* Static master
+* 2PC cannot survive simultaneous failure of the coordinator and a node during a commit
+* Not partition tolerant, tail latency sensitive
+
+####
+* Majority vote
+* Dynamic master
+* Robust to n/2-1 simultaneous failures as part of protocol
+* Less sensitive to tail latency
+
+
+
