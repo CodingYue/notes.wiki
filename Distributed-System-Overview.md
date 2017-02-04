@@ -16,7 +16,7 @@
     * [The CAP theorem](#the-cap-theorem)
     * [Strong consistency vs. other consistency models](#strong-consistency-vs-other-consistency-models)
     * [Client-centric consistency models](#client-centric-consistency-models)
-    * [Eventually consistency][#eventual-consistency]
+    * [Eventual consistency][#eventual-consistency]
 * [Time and order](#time-and-order)
     * [Total and partial order](#total-and-partial-order)
     * [What is time?](#what-is-time)
