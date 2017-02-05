@@ -520,3 +520,116 @@ Raft is a recent (2013) addition to this family of algorithms. It is designed to
 
 
 
+## Replication: weak consistency model protocols
+
+Perhaps what we want is a system where we can write code that doesn't use expensive coordination, and yet returns a "usable" value. Instead of having a single truth, we will allow different replicas to diverge from each other - both to keep things efficient but also to tolerate partitions - and then try to find a way to deal with the divergence in some manner.
+
+**Eventual consistency with probabilistic guarantees.**
+This type of system can detect conflicting writes at some later point, but does not guarantee that the results are equivalent to some correct sequential execution. In other words, conflicting updates will sometimes result in overwriting a newer value with an older one and some anomalies can be expected to occur during normal operation (or during partitions).
+
+**Eventual consistency with strong guarantee**his type of system guarantees that the results converge to a common value equivalent to some correct sequential execution. In other words, such systems do not produce any anomalous results; without any coordination you can build replicas of the same service, and those replicas can communicate in any pattern and receive the updates in any order, and they will eventually agree on the end result as long as they all see the same information.
+
+CRDT's (convergent replicated data types)
+
+CALM (consistency as logical monotonicity)
+
+### Reconciling different operation orders
+
+```
+[Clients]   - > [A]
+
+--- Partition ---
+
+[Clients]   - > [B]
+
+--- Partition ---
+
+[Clients]   - > [C]
+```
+
+```
+[A] \
+    --> [merge]
+[B] /     |
+          |
+[C] ----[merge]---> result
+```
+Another way to think about systems with weak consistency guarantees is to imagine a set of clients sending messages to two replicas in some order. Because there is no coordination protocol that enforces a single total order, the messages can get delivered in different orders at the two replicas:
+```
+[Clients]  --> [A]  1, 2, 3
+[Clients]  --> [B]  2, 3, 1
+```
+
+### Amazon's Dynamo
+
+Dynamo is an eventually consistent, highly available key-value store. A key value store is like a large hash table: a client can set values via
+ `set(key, value)` and retrieve them by key using `get(key)`. A Dynamo cluster consists of N peer nodes; each node has a set of keys which is it responsible for storing.
+
+
+Prioritizes availability over consistency.<br>
+When a key is read, there is a read reconciliation phase that attempts to reconcile differences between replicas before returning the value back to the client.
+
+```
+[ Client ]
+    |
+( Mapping keys to nodes )
+    |
+    V
+[ Node A ]
+    |     \
+( Synchronous replication task: minimum durability )
+    |        \
+[ Node B]  [ Node C ]
+    A
+    |
+( Conflict detection; asynchronous replication task:
+  ensuring that partitioned / recovered nodes recover )
+    |
+    V
+[ Node D]
+```
+
+### Consistent hashing
+Locate where the data should live on the system.
+
+Consistent hashing is a special kind of hashing such that when a hash table is
+ resized, only `K/n` keys need to be remapped on average, where `K` is the number of keys, and `n` is the number of slots.
+
+### Partial quorums
+
+The user can choose the number of nodes to write to and read from:
+
+* The user can choose some number W-of-N nodes required for a write to succeed; 
+* The user can specify the number of nodes (R-of-N) to be contacted during a read.
+
+`W` and `R` specify the number of nodes that need to be involved to a write or a read. Writing to more nodes makes writes slightly slower but increases the probability that the value is not lost; reading from more nodes increases the probability that the value read is up to date.
+The usual recommendation is that `R + W > N`, because this means that the read and write quorums overlap in one node - making it less likely that a stale value is returned.
+
+### Is R + W > N the same as "strong consistency"?
+
+No.
+```
+ 1     2    N/2+1    N/2+2    N
+[...] [R]  [R + W]    [W]   [...]
+```
+
+This guarantees that a previous write will be seen by a subsequent read. However, this only holds if the nodes in N never change. Hence, Dynamo doesn't qualify, because in Dynamo the cluster membership can change if nodes fail.
+
+Dynamo is designed to be always writable. It has a mechanism which handles node failures by adding a different, unrelated server into the set of nodes responsible for certain keys when the original server is down. This means that the quorums are no longer guaranteed to always overlap.
+
+So calling R + W > N "strongly consistent" is misleading; the guarantee is merely probabilistic - which is not what strong consistency refers to.
+
+### Conflict detection and read repair
+
+When reading a value, the client contacts R of N nodes and asks them for the latest value for a key. It takes all the responses, discards the values that are strictly older (using the vector clock value to detect this). If there is only one unique vector clock + value pair, it returns that. If there are multiple vector clock + value pairs that have been edited concurrently (e.g. are not comparable), then all of those values are returned.
+
+### Replica synchronization: gossip and Merkle trees
+
+Gossip is a probabilistic technique for synchronizing replicas.
+Nodes have some probability `p` of attempting to synchronize with each other. Every `t` seconds, each node picks a node to communicate with.
+
+Merkle trees, key idea is that a data store can be hashed at multiple different levels of granularity: a hash representing the whole content, half the keys, a quarter of the keys and so on.
+
+
+
+
