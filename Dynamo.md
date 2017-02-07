@@ -6,11 +6,11 @@
 * Requirement of performance, reliability and efficiency
 * Highly scalable.
 * Reliability is one of the most important, slightest outage cause losing customers.
-* Decentralized, lossely coupled.
+* Decentralized, loosely coupled.
 * Could be used when components fail, network routes flap.
-* Controll over avalibility, consistency, cost-effectiveness. (Dynamo increase avalibility by reducing consistency)
+* Control over availability, consistency, cost-effectiveness. (Dynamo increase availability by reducing consistency)
 * Key-value model
-* Data is partitioned and replicated using [consitent hashing](https://en.wikipedia.org/wiki/Consistent_hashing).
+* Data is partitioned and replicated using [consistent hashing](https://en.wikipedia.org/wiki/Consistent_hashing).
 
 # 2. BACKGROUND
 
@@ -25,31 +25,31 @@ Many services handle data by primary key, do not require RDBMS.
 * Stored objects(value) relatively small(less than 1 MB)
 
 ***ACID Properties*** : (***Atomicity***, ***Consistency***, ***Isolation***)
-* Providing ACID guarantees tend to have poor avalibility
-* Danymo operates with poor consistency (C in ACID) -> results in high avalibility
+* Providing ACID guarantees tend to have poor availability
+* Dynamo operates with poor consistency (C in ACID) -> results in high availability
 
 ***Efficiency***:
 * Commodity hardware infrastructure.
-* Stingent latency `99.9` percentile of the distribution.
-* Tradeofs are in performance, cost efficiency avalibility, and durability guarentees.
+* Stringent latency `99.9` percentile of the distribution.
+* Tradeoffs are in performance, cost efficiency availability, and durability guarantees.
 
 Other Assumptions:
-* Used only by Amazons's internal services (non-hostile nad security related requirements).
-* Each servcies use distinct instance of Dynamo, achieve scaling up to hundreds of storage hosts.
+* Used only by Amazons's internal services (non-hostile and security related requirements).
+* Each services use distinct instance of Dynamo, achieve scaling up to hundreds of storage hosts.
 
 ## 2.2 Service Level Agreements (SLA)
 
 * A property delivers services functionality in a bounded time.
 * Servers provide response within `300ms`, for `99.9%` for a peak client load of `500` requests per second.
-* Service have multiple depenencies (other services), service graph has multiple levels.
-* Want ***all*** customers have a good exprerience rather than the majority.(Many papers use mean or median)
+* Service have multiple dependencies (other services), service graph has multiple levels.
+* Want ***all*** customers have a good experience rather than the majority.(Many papers use mean or median)
 * 99.9<sup>th</sup> percentile of distribution.
-* Let services controll their system properties, and make their own tradeoffs betwenen functionality, performance, and cost-effectiveness.
+* Let services control their system properties, and make their own tradeoffs between functionality, performance, and cost-effectiveness.
 
 ## 2.3 Design Considerations
 
-* Tradional replication methods used in commercial systems perform synchronous(provide strongly consistent data access)
-* Optimistic replication techniques (can always edited, backgroud propagate to replicas)
+* Traditional replication methods used in commercial systems perform synchronous(provide strongly consistent data access)
+* Optimistic replication techniques (can always edited, background propagate to replicas)
 * Dynamo is designed to be eventually consistent data store.
 
 
@@ -62,7 +62,7 @@ Other Assumptions:
 
 
 * ***incremental scalability***: Scale out one storage host ("node")
-* ***Symmetry***: Every node should have the same set of responsilibities. 
+* ***Symmetry***: Every node should have the same set of responsibility. 
 Symmetry simplifies the process of system provisioning and maintenance.
 * ***Decentralization***: Peer-to-peer over centralized control. 
 * ***Heterogeneity***: Proportional capabilities of the individual servers. 
