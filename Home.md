@@ -1,3 +1,4 @@
 # Distributed System
 
-* [Overview](https://github.com/CodingYue/notes/wiki/Distributed-System-Overview)
+* [[Overview|Distributed System Overview]]
+* [[Dynamo: Amazon’s Highly Available Key-value Store|Dynamo]]
