@@ -62,7 +62,7 @@ Optimistic require conflicts detection and resolution, two problems: ***when*** 
 
 Other key principles:
 
-* ***incremental scalability***: Scale out one storage host ("node")
+* ***Incremental scalability***: Scale out one storage host ("node")
 * ***Symmetry***: Every node should have the same set of responsibility. 
 Symmetry simplifies the process of system provisioning and maintenance.
 * ***Decentralization***: Peer-to-peer over centralized control. 
