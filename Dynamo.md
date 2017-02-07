@@ -49,9 +49,7 @@ Other Assumptions:
 ## 2.3 Design Considerations
 
 * Tradional replication methods used in commercial systems perform synchronous(provide strongly consistent data access)
-
 * Optimistic replication techniques (can always edited, backgroud propagate to replicas)
-
 * Dynamo is designed to be eventually consistent data store.
 
 
@@ -64,12 +62,9 @@ Other Assumptions:
 
 
 * ***incremental scalability***: Scale out one storage host ("node")
-
 * ***Symmetry***: Every node should have the same set of responsilibities. 
 Symmetry simplifies the process of system provisioning and maintenance.
-
 * ***Decentralization***: Peer-to-peer over centralized control. 
-
 * ***Heterogeneity***: Proportional capabilities of the individual servers. 
 Adding new nodes with higher capacity without having to upgrade all hosts at once. (All notes are independent)
 
