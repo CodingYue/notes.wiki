@@ -52,21 +52,20 @@ Other Assumptions:
 * Optimistic replication techniques (can always edited, background propagate to replicas)
 * Dynamo is designed to be eventually consistent data store.
 
+Optimistic require conflicts detection and resolution, two problems: ***when*** and ***who*** solve them
 
-* Optimistic require conflicts detection and resolution, two problems: ***when*** and ***who*** solve them
 * ***When***: Many replication methods execute conflict resolution during write processes, keep the read processes simple. (writes may be rejected if data cannot be accepted by all or majority of replicas)
 * Dynamo is "always writable" data store.
 * ***Who***: Can be done by the data store or the application.
 * **By the data store**: simple policies only ("last write wins")
 * **Application**: More options(self defined conflict resolution method) rather than "last write wins"
 
+Other key principles:
 
 * ***incremental scalability***: Scale out one storage host ("node")
-
 * ***Symmetry***: Every node should have the same set of responsibility. 
 Symmetry simplifies the process of system provisioning and maintenance.
 * ***Decentralization***: Peer-to-peer over centralized control. 
-
 * ***Heterogeneity***: Proportional capabilities of the individual servers. 
 Adding new nodes with higher capacity without having to upgrade all hosts at once. (All notes are independent)
 
