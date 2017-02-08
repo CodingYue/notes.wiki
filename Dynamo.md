@@ -7,14 +7,14 @@
 	 * [2.3 Design Considerations](#23-design-considerations)
  * [4. SYSTEM ARCHITECTURE](#4-system-architecture)
 	 * [4.1 System Interface](#41-system-interface)
-	 * [4.2 Paaritioning Algorithm](#42-paaritioning-algorithm)
+	 * [4.2 Partitioning Algorithm](#42-partitioning-algorithm)
 	 * [4.3 Replication](#43-replication)
 	 * [4.4 Data Versioning](#44-data-versioning)
 	 * [4.5 Execution of get() and put() operations](#45-execution-of-get-and-put-operations)
 	 * [4.6 Handling Failures: Hinted Handoff](#46-handling-failures-hinted-handoff)
 	 * [4.7 Handling permanent failures: Replica synchronization](#47-handling-permanent-failures-replica-synchronization)
 	 * [4.8 Membership and Failure Detection](#48-membership-and-failure-detection)
-	 * [4.9 Addming/Removing Storage Nodes.](#49-addmingremoving-storage-nodes)
+	 * [4.9 Adding/Removing Storage Nodes.](#49-addingremoving-storage-nodes)
  * [5. IMPLEMENTATION](#5-implementation)
  * [6. EXPERIENCES & LESSONS LEARNED](#6-experiences--lessons-learned)
 	 * [6.1 Balancing Performance and Durability.](#61-balancing-performance-and-durability)
@@ -105,10 +105,11 @@ failure handling and scaling.
 * Context encodes system metadata.
 * MD5 hash on the key.
 
-## 4.2 Paaritioning Algorithm
+## 4.2 Partitioning Algorithm
 
 Consistent hash, ring like. Hash a key, and assign data iterms into position and walking the ring clockwise to find the first node.<br>
-Departure or arrvival of a node only affects its immediate neighbors.<br>
+Departure or arrival of a node only affects its immediate neighbors.<br>
+
 Chanllenge:
 
 1. no-uniform data and load distribution.<br>
@@ -116,22 +117,22 @@ Chanllenge:
 
 Solution: each node gets assigned to multiple points in the ring.<br>
 Advantages:
-* A node becomes unavailable, load handled by this ndoe is evenly dispersed.
+* A node becomes unavailable, load handled by this node is evenly dispersed.
 * A node becomes available again, node accepts a roughly equivalent amount of load.
-* The number of tokens is based on the node capicity.
+* The number of tokens is based on the node capacity.
 
 ## 4.3 Replication
 To achieve high availability and durability, Dynamo replicates its data on multiple hosts.
 
 Each key, k, is assigned to a coordinator node (fall with a range in the ring)<br>
-coordinator repolicates thest keys at the N clockwise successor nodes in the ring.
+coordinator replicates their keys at the N clockwise successor nodes in the ring.
 
 Preference list: the list of nodes that is responsible for the storing a particular key.<br>
 Virtual nodes (tokens) could be in the preference list. Avoid this situation by skipping positions.
 
 ## 4.4 Data Versioning
 
-Propagate to all replicas asynchronously. So data may be insconsistent.
+Propagate to all replicas asynchronously. So data may be inconsistent.
 
 Treats the result of each modification as a new and immutable version of data.<br>
 Allows multiple versions of data exist in the system.
@@ -139,7 +140,7 @@ Allows multiple versions of data exist in the system.
 Version usually subsume previous version(s).<br>
 Version branching:
     ```Version(0, 1), Version(1, 0)``` cannot compare. Using specific reconciliation mechanism.<br>
-Use [vecrtor clocks](https://en.wikipedia.org/wiki/Vector_clock) to capture causality.<br>
+Use [vector clocks](https://en.wikipedia.org/wiki/Vector_clock) to capture causality.<br>
 Dimension of clock vector may be infinite (when a node fails, and new node added to preference list)<br>
 Truncation scheme: delete oldest dimension. (lead to inefficiency in reconciliation as the descendant relationships cannot be derived accurately)
 
@@ -147,8 +148,8 @@ Truncation scheme: delete oldest dimension. (lead to inefficiency in reconciliat
 
 Both are invoked using Amazon's infra over HTTP.
 Two strategies:
-1. Client route its reqeust through a generic load balance that will select a node based on load information.
-2. partitio-aware client libraryu that routes requests directly.
+1. Client route its request through a generic load balance that will select a node based on load information.
+2. partition-aware client library that routes requests directly.
 
 Later strategy has lower latency.
 
@@ -157,16 +158,16 @@ A node is not coordinator: redirect requests to the nodes in the preference list
 
 Consistency protocol<br>
 Configurable values: 
-* R - the minimum number of nodes that must particapate in a successful write operation.
-* W - the minimum number of nodes that must particapate in a successful write operation.
+* R - the minimum number of nodes that must participate in a successful write operation.
+* W - the minimum number of nodes that must participate in a successful write operation.
 
 
-`R + W > N` yields a quorum-lioke system: Two operation must have the same node that two operations involved.
+`R + W > N` yields a quorum-like system: Two operation must have the same node that two operations involved.
 
 ## 4.6 Handling Failures: Hinted Handoff
 
-Temporary replicas locally store in a seperate database when node B replace node A (node A is down).<br>
-A recoveries, B attempts send its replicas (should be recieved by A) to A and delete local data.
+Temporary replicas locally store in a separate database when node B replace node A (node A is down).<br>
+A recoveries, B attempts send its replicas (should be received by A) to A and delete local data.
 Preference list of a key spreads across multiple datacenters.
 
 ## 4.7 Handling permanent failures: Replica synchronization
@@ -182,17 +183,17 @@ Command line tool or browser to connect to a Dynamo node.
 
 Both A, B are joined by administrator, neither would be immediately aware of the other.<br>
 Seeds: nodes that are discovered via external mechanism, and known to all nodes.<br>
-SSeeds can be obtained either from static configuration or from a configuration service.
+Seeds can be obtained either from static configuration or from a configuration service.
 
 ### 4.8.3 Failure Detection
 
-Used to avoid attemps to communicate with unreachable peers during get() and put().
+Used to avoid attempts to communicate with unreachable peers during get() and put().
 
 Gossip-style protocol.
 
-## 4.9 Addming/Removing Storage Nodes.
+## 4.9 Adding/Removing Storage Nodes.
 
-Some exsiting nodes no longer have some keys, transfer those keys to X.
+Some existing nodes no longer have some keys, transfer those keys to X.
 
 Distributes the load of key distribution uniformly.
 
@@ -206,11 +207,11 @@ Local persistence:<br>
  * Allows different engine to be plugged in.
 
 Coordination component: <br>
-* Collecting/store data from/to serveral nodes<br>
+* Collecting/store data from/to several nodes<br>
 * State machine, following state:
     * Send read requests to the nodes.
     * wait for minimum number of required responses.
-    * too fwo replise were recieved -> failure
+    * too fee replica were received -> failure
     * performance syntactic reconciliation.
 * Read repair: stale versions were returned by some nodes.
 * Any of top N nodes could be coordinator.
@@ -223,7 +224,7 @@ Coordination component: <br>
 * ***High performance read engine***
 
 Advantage:
-* Client application can tune the values of N, R, W to achieve thier desired levels of performance, 
+* Client application can tune the values of N, R, W to achieve their desired levels of performance, 
 availability, and durability
 
 ## 6.1 Balancing Performance and Durability.
@@ -233,8 +234,8 @@ Recall object: 99.9% of the read and write requests execute within 300ms.
 Due to commodity hardware components: far less I/O throughput,
 and performance of operations is limited by slowest of the R or W replicas.
 
-Solution: ***Obejct Buffer***
-* Tradeoffs durability guarantess for performance.
+Solution: ***Object Buffer***
+* Tradeoffs durability guarantees for performance.
 * Lowers the latency by a factor of 5 during peak traffic
 * Smoothes out higher percentile latencies.
 * Uses a replica to perform a "durable write"
@@ -244,14 +245,14 @@ Solution: ***Obejct Buffer***
 Cannot ensure uniform load distribution by consistent hashing to partition its key space across replicas if the key
 distribution is highly skewed.
 
-* ***inbalance***: Reqeust load deviates from average load by a threshold (here 15%).
+* ***in-balance***: Request load deviates from average load by a threshold (here 15%).
 * ***out-of-balance***: Otherwise. Usually 10% nodes.
 
 
-Partioning scheme:
+Partitioning scheme:
 * ***Strategy 1: T random tokens per node and partition by token value***<br>
 New node steals its key ranges from other replicas by scan their local persistence.<br>
-Busy shopping seanson, almost a day to complete due to put bootstrapping lowest priority to ensure availability and performance.<br>
+Busy shopping season, almost a day to complete due to put bootstrapping lowest priority to ensure availability and performance.<br>
 Merkle tress have to be recalculated.<br>
 No easy way to perform snapshot of the entire key space due to the randomness in key ranges. (require to retrieve keys from each node separately)
 * ***Strategy 2: T random tokens per node and equal sized partitions***<br>
@@ -278,7 +279,7 @@ Two scenarios:
 We hope Divergent Versions as low as possible. (Need business logic reconciliation)
 
 99.94% of requests saw exactly one version.<br>
-0.00057% of reqeusts saw 2 versions.<br>
+0.00057% of requests saw 2 versions.<br>
 0.00047% of requests saw 3 versions.<br>
 0.00009% of requests saw 4 versions.<br>
 
@@ -297,7 +298,7 @@ Almost lower latency by a factor of 2.
 Background task has lower priority than foreground task.
 
 ***admission control mechanism***:
-* monotors the behavior of resource used while executing a "foreground" put/get operation.
+* Monitors the behavior of resource used while executing a "foreground" put/get operation.
 
 
 
