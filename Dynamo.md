@@ -1,5 +1,29 @@
 [**Dynamo: Amazon’s Highly Available Key-value Store**](https://drive.google.com/file/d/0B_x_malbV1pXUXgtdWp5WEJScUU/view?usp=sharing)
 
+ * [1. INTRODUCTION](#1-introduction)
+ * [2. BACKGROUND](#2-background)
+	 * [2.1 System Assumptions and Requirements](#21-system-assumptions-and-requirements)
+	 * [2.2 Service Level Agreements (SLA)](#22-service-level-agreements-sla)
+	 * [2.3 Design Considerations](#23-design-considerations)
+ * [4. SYSTEM ARCHITECTURE](#4-system-architecture)
+	 * [4.1 System Interface](#41-system-interface)
+	 * [4.2 Paaritioning Algorithm](#42-paaritioning-algorithm)
+	 * [4.3 Replication](#43-replication)
+	 * [4.4 Data Versioning](#44-data-versioning)
+	 * [4.5 Execution of get() and put() operations](#45-execution-of-get-and-put-operations)
+	 * [4.6 Handling Failures: Hinted Handoff](#46-handling-failures-hinted-handoff)
+	 * [4.7 Handling permanent failures: Replica synchronization](#47-handling-permanent-failures-replica-synchronization)
+	 * [4.8 Membership and Failure Detection](#48-membership-and-failure-detection)
+	 * [4.9 Addming/Removing Storage Nodes.](#49-addmingremoving-storage-nodes)
+ * [5. IMPLEMENTATION](#5-implementation)
+ * [6. EXPERIENCES & LESSONS LEARNED](#6-experiences--lessons-learned)
+	 * [6.1 Balancing Performance and Durability.](#61-balancing-performance-and-durability)
+	 * [6.2 Ensuring Uniform Load distribution](#62-ensuring-uniform-load-distribution)
+	 * [6.3 Divergent Versions: When and How Many?](#63-divergent-versions-when-and-how-many)
+	 * [6.4 Client-driven or Server-driven Coordination](#64-client-driven-or-server-driven-coordination)
+	 * [6.5 Balancing background vs. foreground tasks](#65-balancing-background-vs-foreground-tasks)
+
+
 # 1. INTRODUCTION
 
 * E-commerce system.
