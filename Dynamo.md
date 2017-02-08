@@ -70,4 +70,245 @@ Symmetry simplifies the process of system provisioning and maintenance.
 Adding new nodes with higher capacity without having to upgrade all hosts at once. (All notes are independent)
 
 
-    
+# 4. SYSTEM ARCHITECTURE
+
+Systems techniques used in Dynamo: partitioning, replication, versioning, membership,
+failure handling and scaling.
+
+## 4.1 System Interface
+
+* Operations: get(key) and put(key, context, object).
+* Context encodes system metadata.
+* MD5 hash on the key.
+
+## 4.2 Paaritioning Algorithm
+
+Consistent hash, ring like. Hash a key, and assign data iterms into position and walking the ring clockwise to find the first node.<br>
+Departure or arrvival of a node only affects its immediate neighbors.<br>
+Chanllenge:
+
+1. no-uniform data and load distribution.<br>
+2. Not considering heterogenity in the performance of the nodes.<br>
+
+Solution: each node gets assigned to multiple points in the ring.<br>
+Advantages:
+* A node becomes unavailable, load handled by this ndoe is evenly dispersed.
+* A node becomes available again, node accepts a roughly equivalent amount of load.
+* The number of tokens is based on the node capicity.
+
+## 4.3 Replication
+To achieve high availability and durability, Dynamo replicates its data on multiple hosts.
+
+Each key, k, is assigned to a coordinator node (fall with a range in the ring)<br>
+coordinator repolicates thest keys at the N clockwise successor nodes in the ring.
+
+Preference list: the list of nodes that is responsible for the storing a particular key.<br>
+Virtual nodes (tokens) could be in the preference list. Avoid this situation by skipping positions.
+
+## 4.4 Data Versioning
+
+Propagate to all replicas asynchronously. So data may be insconsistent.
+
+Treats the result of each modification as a new and immutable version of data.<br>
+Allows multiple versions of data exist in the system.
+
+Version usually subsume previous version(s).<br>
+Version branching:
+    ```Version(0, 1), Version(1, 0)``` cannot compare. Using specific reconciliation mechanism.<br>
+Use [vecrtor clocks](https://en.wikipedia.org/wiki/Vector_clock) to capture causality.<br>
+Dimension of clock vector may be infinite (when a node fails, and new node added to preference list)<br>
+Truncation scheme: delete oldest dimension. (lead to inefficiency in reconciliation as the descendant relationships cannot be derived accurately)
+
+## 4.5 Execution of get() and put() operations
+
+Both are invoked using Amazon's infra over HTTP.
+Two strategies:
+1. Client route its reqeust through a generic load balance that will select a node based on load information.
+2. partitio-aware client libraryu that routes requests directly.
+
+Later strategy has lower latency.
+
+Coordinator: handling a read or write operation<br>
+A node is not coordinator: redirect requests to the nodes in the preference list.
+
+Consistency protocol<br>
+Configurable values: 
+* R - the minimum number of nodes that must particapate in a successful write operation.
+* W - the minimum number of nodes that must particapate in a successful write operation.
+
+
+`R + W > N` yields a quorum-lioke system: Two operation must have the same node that two operations involved.
+
+## 4.6 Handling Failures: Hinted Handoff
+
+Temporary replicas locally store in a seperate database when node B replace node A (node A is down).<br>
+A recoveries, B attempts send its replicas (should be recieved by A) to A and delete local data.
+Preference list of a key spreads across multiple datacenters.
+
+## 4.7 Handling permanent failures: Replica synchronization
+
+[Merkle tree](https://en.wikipedia.org/wiki/Merkle_tree): detects differences.
+
+## 4.8 Membership and Failure Detection
+### 4.8.1 Ring Membership
+
+Command line tool or browser to connect to a Dynamo node.
+
+### 4.8.2 External Discovery
+
+Both A, B are joined by administrator, neither would be immediately aware of the other.<br>
+Seeds: nodes that are discovered via external mechanism, and known to all nodes.<br>
+SSeeds can be obtained either from static configuration or from a configuration service.
+
+### 4.8.3 Failure Detection
+
+Used to avoid attemps to communicate with unreachable peers during get() and put().
+
+Gossip-style protocol.
+
+## 4.9 Addming/Removing Storage Nodes.
+
+Some exsiting nodes no longer have some keys, transfer those keys to X.
+
+Distributes the load of key distribution uniformly.
+
+Confirmation round: not duplicate transfers for a given key range.
+
+# 5. IMPLEMENTATION
+
+Four main software components: request coordination, membership, failure detection, and a local persistence engine.
+
+Local persistence:<br>
+ * Allows different engine to be plugged in.
+
+Coordination component: <br>
+* Collecting/store data from/to serveral nodes<br>
+* State machine, following state:
+    * Send read requests to the nodes.
+    * wait for minimum number of required responses.
+    * too fwo replise were recieved -> failure
+    * performance syntactic reconciliation.
+* Read repair: stale versions were returned by some nodes.
+* Any of top N nodes could be coordinator.
+* Optimization: write follows read, choose the fastest previous read node (stored in context).
+
+# 6. EXPERIENCES & LESSONS LEARNED
+
+* ***Business logic specific reconciliation***
+* ***timestamp based reconciliation***
+* ***High performance read engine***
+
+Advantage:
+* Client application can tune the values of N, R, W to achieve thier desired levels of performance, 
+availability, and durability
+
+## 6.1 Balancing Performance and Durability.
+
+Recall object: 99.9% of the read and write requests execute within 300ms.
+
+Due to commodity hardware components: far less I/O throughput,
+and performance of operations is limited by slowest of the R or W replicas.
+
+Solution: ***Obejct Buffer***
+* Tradeoffs durability guarantess for performance.
+* Lowers the latency by a factor of 5 during peak traffic
+* Smoothes out higher percentile latencies.
+* Uses a replica to perform a "durable write"
+
+## 6.2 Ensuring Uniform Load distribution
+
+Cannot ensure uniform load distribution by consistent hashing to partition its key space across replicas if the key
+distribution is highly skewed.
+
+* ***inbalance***: Reqeust load deviates from average load by a threshold (here 15%).
+* ***out-of-balance***: Otherwise. Usually 10% nodes.
+
+
+Partioning scheme:
+* ***Strategy 1: T random tokens per node and partition by token value***<br>
+New node steals its key ranges from other replicas by scan their local persistence.<br>
+Busy shopping seanson, almost a day to complete due to put bootstrapping lowest priority to ensure availability and performance.<br>
+Merkle tress have to be recalculated.<br>
+No easy way to perform snapshot of the entire key space due to the randomness in key ranges. (require to retrieve keys from each node separately)
+* ***Strategy 2: T random tokens per node and equal sized partitions***<br>
+Ring divied into Q equally sized partitions. Each node is assigned T random tokens. `Q >> N` and `Q >> S*T`. (S - number of nodes
+int the system)<br>
+A parition is assigned the first N nodes encountered by clockwise from end of the partition.<br>
+    * Decoupling of partitioning and partition placement.
+    * Enabling the possibility of changing the placement scheme at runtime.
+* ***Strategy 3: Q/S tokens per node, equal-sized partitions***<br>
+Similar to strategy 2. Moreover, each node is assigned Q/S tokens.
+
+Efficiency(mean load / max load): strategy 3 > strategy 1 > strategy 2
+
+**strategy 3 advantages**:
+* ***Faster bootstrapping/recovery***: partition can be relocated as a unit by simplify transferring the file.
+* ***Ease of archival***: periodical archiving. In Strategy 1, achieving the data requires retriving the keys.
+
+## 6.3 Divergent Versions: When and How Many?
+
+Two scenarios:
+* System facing failures.
+* Large concurrent writers to a single data item.
+
+We hope Divergent Versions as low as possible. (Need business logic reconciliation)
+
+99.94% of requests saw exactly one version.<br>
+0.00057% of reqeusts saw 2 versions.<br>
+0.00047% of requests saw 3 versions.<br>
+0.00009% of requests saw 4 versions.<br>
+
+## 6.4 Client-driven or Server-driven Coordination
+
+Any Dynamo node can act as a coordinator for a read request.<br>
+Write requests on the other hand will be coordinated by a node in the key's current preference list. (Creating a new version stamp)
+
+Client-driven coordination approach: load balancer is no longer required.
+Fair load distribution is implicitly guaranteed by the near uniform assignment of keys to the storage nodes.
+
+Almost lower latency by a factor of 2.
+
+## 6.5 Balancing background vs. foreground tasks
+
+Background task has lower priority than foreground task.
+
+***admission control mechanism***:
+* monotors the behavior of resource used while executing a "foreground" put/get operation.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
